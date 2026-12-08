@@ -1,0 +1,150 @@
+--Alex The Analyst’s Project (Layoffs EDA)
+--Monthly Rolling Revenue:
+--WITH monthly_rolling_revenue AS
+--(
+--    SELECT
+--        TO_CHAR(DATE_TRUNC('month', orderdate), 'Mon YYYY') AS order_month,
+--        DATE_TRUNC('month', orderdate)::DATE AS year_month,
+--        EXTRACT(YEAR FROM orderdate) AS order_year,
+--        SUM(net_revenue) AS monthly_net_rev
+--    FROM
+--        cohort_analysis
+--    GROUP BY
+--        1, 2, 3
+--    ORDER BY
+--        2
+--)
+--SELECT
+--    *,
+--    SUM(monthly_net_rev) OVER(PARTITION BY order_year ORDER BY year_month) AS rolling_revenue
+--FROM 
+--    monthly_rolling_revenue;
+--    
+
+--Top-N Ranking per Year: TOP 5 products and top 5 country by volume
+--WITH product_rank AS
+--(
+--    SELECT
+--        s.productkey,
+--        p.productname,
+--        COUNT(s.productkey) AS unit_sold,
+--        RANK() OVER(ORDER BY COUNT(s.productkey) DESC) AS top_sold_rnk    
+--    FROM 
+--        sales s LEFT JOIN product p ON s.productkey = p.productkey
+--    GROUP BY
+--        s.productkey, p.productname
+--),
+--country_rank AS
+--(
+--    SELECT
+--        countryfull,
+--        COUNT(countryfull) AS units_bought,
+--        RANK() OVER(ORDER BY COUNT(countryfull) DESC) AS top_region_rnk
+--    FROM 
+--        sales s LEFT JOIN customer c ON s.customerkey = c.customerkey
+--    GROUP BY
+--        countryfull
+--)
+--
+--SELECT 
+--    'products' AS parameter,
+--    STRING_AGG('> ' || productname, E',\n' ORDER BY top_sold_rnk) AS top5_rank
+--FROM
+--    product_rank
+--WHERE 
+--    top_sold_rnk <= 5
+--    
+--UNION ALL
+--
+--SELECT 
+--    'country' AS parameter,
+--    STRING_AGG('> ' || countryfull, E',\n' ORDER BY top_region_rnk) AS top5_rank
+--FROM
+--    country_rank
+--WHERE 
+--    top_region_rnk <= 5;
+--
+
+--From Luke’s Beginner Project (Job Market Analysis):
+--"Most Optimal" Products:
+--WITH product_ranks AS(
+--(
+--    SELECT
+--        'Highest product volume' AS category,
+--        productkey,
+--        SUM(quantity) AS value
+--    FROM
+--        sales
+--    GROUP BY
+--        productkey
+--    ORDER BY
+--        value DESC
+--    LIMIT
+--        1
+--)
+--UNION ALL
+--(
+--    SELECT
+--        'Highest average per unit revenue' AS category,
+--        productkey,
+--        ROUND((SUM(quantity * netprice * exchangerate) / SUM(quantity))::NUMERIC, 2) AS value
+--    FROM
+--        sales
+--    GROUP BY
+--        productkey
+--    ORDER BY
+--        value DESC
+--    LIMIT
+--        1
+--)
+--UNION ALL
+--(
+--    WITH unit_cumulative AS (
+--        SELECT
+--            productkey,
+--            quantity,
+--            (netprice * exchangerate) AS unit_price,
+--            SUM(quantity) OVER (PARTITION BY productkey ORDER BY (netprice * exchangerate) ) AS cum_qty,
+--            SUM(quantity) OVER (PARTITION BY productkey) AS total_qty
+--        FROM sales
+--    )
+--    SELECT
+--        'Highest median per unit revenue' AS category,
+--        productkey,
+--        ROUND(AVG(unit_price)::NUMERIC, 2) AS value
+--    FROM 
+--        unit_cumulative
+--    WHERE 
+--        cum_qty >= total_qty / 2.0
+--        AND cum_qty - quantity <= total_qty / 2.0
+--    GROUP BY 
+--        productkey
+--    ORDER BY 
+--        value DESC
+--    LIMIT 
+--        1
+--)
+--UNION ALL
+--(
+--    SELECT
+--        'Highest margin' AS category,
+--        productkey,
+--        ROUND(SUM(quantity * exchangerate * (netprice - unitcost ))::NUMERIC, 2) AS value
+--    FROM
+--        sales
+--    GROUP BY
+--        productkey
+--    ORDER BY
+--        value DESC
+--    LIMIT
+--        1
+--)
+--)
+--
+--SELECT  
+--    pr.category,
+--    pr.product,
+--    p.productname AS Item,
+--    pr.value
+--FROM
+--    product_ranks pr LEFT JOIN product p ON pr.product = p.productkey;  
